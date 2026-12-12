@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% from '_components.html' import blank, icon %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+  <section class="panel">
+    <div class="empty-state error-state">
+      <span class="empty-icon">{{ icon('warning') }}</span>
+      <h1>{{ title }}</h1>
+      <p>{{ message }}</p>
+      <a class="btn btn-primary" href="{{ url_for('main.dashboard') }}">Go to dashboard</a>
+    </div>
+  </section>
+{% endblock %}

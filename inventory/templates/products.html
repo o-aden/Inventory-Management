@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% from '_components.html' import heading, icon, status_badge, forecast_note, product_name, blank %}
+{% block title %}Products{% endblock %}
+{% block content %}
+  {% call heading('Products', 'View and manage products.') %}
+    <a class="btn btn-primary" href="{{ url_for('main.product_form') }}">{{ icon('plus') }} Add product</a>
+  {% endcall %}
+  <section class="panel">
+    <form class="panel-filter" method="get" aria-label="Filter products">
+      <div class="search-field">
+        <label class="visually-hidden" for="product-search">Search by product name or SKU</label>
+        {{ icon('search') }}
+        <input class="form-control" type="search" name="q" id="product-search" value="{{ search }}" placeholder="Search by product name or SKU" maxlength="100">
+      </div>
+      <div>
+        <label class="visually-hidden" for="status">Stock status</label>
+        <select class="form-select" name="status" id="status">
+          <option value="">All statuses</option>
+          {% for label in status_order %}<option value="{{ label }}" {% if label == status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <button class="btn btn-outline-secondary" type="submit">Apply</button>
+      {% if search or status %}<a class="text-link" href="{{ url_for('main.products') }}">Clear filters</a>{% endif %}
+      <span class="filter-count">{{ products|length }} {{ 'product' if products|length == 1 else 'products' }}</span>
+    </form>
+    {% if products %}
+      <div class="table-responsive">
+        <table class="table inventory-table">
+          <thead><tr><th scope="col">Product</th><th scope="col" class="text-end">Price</th><th scope="col" class="text-end">On hand</th><th scope="col" class="text-end">Lead time</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+          <tbody>
+            {% for product in products %}
+              {% set forecast = forecasts[product.id] %}
+              <tr>
+                <th scope="row">{{ product_name(product) }}</th>
+                <td class="text-end numeric">${{ product.price_cents|money }}</td>
+                <td class="text-end numeric">{{ product.stock|number }}</td>
+                <td class="text-end numeric">{{ product.lead_days|number }} d</td>
+                <td>{{ status_badge(forecast) }}<div class="status-extra">{{ forecast_note(forecast) }}</div></td>
+                <td class="text-end"><a class="row-action" href="{{ url_for('main.product_detail', product_id=product.id) }}">Manage <span class="visually-hidden">{{ product.name }}</span>{{ icon('arrow') }}</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% elif search or status %}
+      {{ blank('No matching products', 'Search by a different name or SKU, or clear the current filters.', 'search') }}
+    {% else %}
+      {% call blank('Start with a product', 'Add your first product and set its opening stock to start tracking inventory.') %}
+        <a class="btn btn-primary" href="{{ url_for('main.product_form') }}">{{ icon('plus') }} Add product</a>
+      {% endcall %}
+    {% endif %}
+  </section>
+{% endblock %}

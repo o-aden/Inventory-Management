@@ -1,0 +1,92 @@
+{% macro heading(title, description) %}
+  <div class="page-heading">
+    <div><h1>{{ title }}</h1><p>{{ description }}</p></div>
+    {% if caller is defined %}<div class="page-actions">{{ caller() }}</div>{% endif %}
+  </div>
+{% endmacro %}
+
+{% macro icon(name) %}<i class="icon icon-{{ name }}" aria-hidden="true"></i>{% endmacro %}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro error_message(error) %}
+  {% if error %}<div class="alert alert-danger" role="alert">{{ icon('warning') }} {{ error }}</div>{% endif %}
+{% endmacro %}
+
+{% macro status_badge(forecast) %}
+  {% set style = {'Out of Stock': 'out', 'Reorder Needed': 'reorder', 'Low Stock': 'low', 'Healthy': 'healthy'} %}
+  <span class="stock-badge stock-{{ style[forecast.status] }}"><span aria-hidden="true"></span>{{ forecast.status }}</span>
+{% endmacro %}
+
+{% macro forecast_note(forecast) %}
+  {% if forecast.limited_history %}
+    <span class="limited-note">{{ icon('warning') }} Limited history ({{ forecast.observed_days }} {{ 'day' if forecast.observed_days == 1 else 'days' }})</span>
+  {% elif not forecast.units_sold %}
+    <span class="muted small">No recent sales</span>
+  {% endif %}
+{% endmacro %}
+
+{% macro estimate(value, unit='', precision=1) %}
+  {% if value is none %}<span class="muted">Unavailable</span>{% else %}{{ value|estimate(precision) }}{% if unit %} {{ unit }}{% endif %}{% endif %}
+{% endmacro %}
+
+{% macro product_name(product) %}
+  <a class="table-name" href="{{ url_for('main.product_detail', product_id=product.id) }}">{{ product.name }}</a>
+  <span class="table-subtitle">{{ product.sku }}</span>
+{% endmacro %}
+
+{% macro blank(title, description, glyph='box') %}
+  <div class="empty-state">
+    <span class="empty-icon">{{ icon(glyph) }}</span>
+    <strong>{{ title }}</strong>
+    <p>{{ description }}</p>
+    {% if caller is defined %}{{ caller() }}{% endif %}
+  </div>
+{% endmacro %}
+
+{% macro sales_table(sales) %}
+  {% if sales %}
+    <div class="table-responsive">
+      <table class="table inventory-table">
+        <thead><tr><th scope="col">Product</th><th scope="col">Sale date</th><th scope="col" class="text-end">Units sold</th><th scope="col">Source</th></tr></thead>
+        <tbody>
+          {% for sale in sales %}
+            <tr>
+              <th scope="row"><a class="table-name" href="{{ url_for('main.product_detail', product_id=sale.product_id) }}">{{ sale.name }}</a><span class="table-subtitle">{{ sale.sku }}</span></th>
+              <td>{{ sale.sold_on|day }}</td>
+              <td class="text-end numeric">{{ sale.quantity|number }}</td>
+              <td>{% if sale.sale_reference %}<span class="source-tag imported">CSV import</span><span class="table-subtitle text-break">{{ sale.sale_reference }}</span>{% else %}<span class="source-tag">Manual</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ blank('No sales on this page', 'Record a sale or import historical sales to build your history.', 'receipt') }}
+  {% endif %}
+{% endmacro %}
+
+{% macro chart_view(chart, overlay=false) %}
+  {% if chart.stock %}
+    <div class="chart-legend">
+      <span><span class="legend-line" aria-hidden="true"></span>Recorded stock</span>
+      {% if overlay and chart.reorderPoint is not none %}<span><span class="legend-line legend-reorder" aria-hidden="true"></span>Current calculated reorder point</span>{% endif %}
+    </div>
+    <div class="chart-area">
+      <canvas id="stock-chart" role="img" aria-label="Daily closing stock in units by date" aria-describedby="chart-note">Daily stock balances are available from Inventory Analysis.</canvas>
+    </div>
+    <script type="application/json" id="chart-data">{{ chart|tojson }}</script>
+    <p class="chart-note" id="chart-note">Daily closing balances. Today's point shows current stock.</p>
+  {% else %}
+    {{ blank('No balances in this period', 'Stock appears once a product has started inventory tracking.', 'chart') }}
+  {% endif %}
+{% endmacro %}
+
+{% macro forecast_assumptions() %}
+  <details class="help-panel">
+    <summary>How are these estimates calculated?</summary>
+    <p>Average daily sales use up to 30 calendar days, including today. The observation period starts at inventory tracking or the earliest valid imported sale, whichever is earlier. Days without recorded sales count as zero. Historical imports are assumed complete from the earliest imported sale through the start of tracking.</p>
+    <p>Days left equal current stock divided by average daily sales. The reorder point covers supplier lead time, and target stock covers lead time plus 14 days. Both quantities round up using the full sales rate. Stock at or below the reorder point qualifies for a suggested order of at least one unit to reach the target.</p>
+    <p class="mb-0">Estimates use recorded sales. Incomplete imports and stock shortages can understate demand. With no recent sales, demand-based estimates are unavailable. A no-demand product shows Low Stock at 1–5 units and Healthy above that threshold.</p>
+  </details>
+{% endmacro %}

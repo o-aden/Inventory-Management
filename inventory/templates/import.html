@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% from '_components.html' import heading, icon, error_message %}
+{% from '_components.html' import csrf with context %}
+{% block title %}Import historical CSV{% endblock %}
+{% block content %}
+  <a class="back-link" href="{{ url_for('main.sales') }}">{{ icon('back') }} Sales</a>
+  {{ heading('Import historical sales', 'Import sales from before inventory tracking began to improve forecasts.') }}
+  <div class="two-panel-grid">
+    <section class="panel">
+      <div class="panel-heading"><div><h2>Upload CSV</h2><p>Choose a UTF-8 CSV. The upload request is limited to 2 MiB.</p></div><span class="metric-icon metric-violet">{{ icon('upload') }}</span></div>
+      <form class="panel-body" method="post" enctype="multipart/form-data">
+        {{ csrf() }}
+        {{ error_message(error) }}
+        <label class="form-label" for="csv-file">CSV file</label>
+        <input class="form-control" type="file" id="csv-file" name="csv_file" accept=".csv,text/csv" required>
+        <p class="form-text">If any row is invalid, the file will not be imported.</p>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">{{ icon('upload') }} Import sales</button>
+          {% if g.is_demo %}<a class="btn btn-outline-secondary" href="{{ url_for('main.download_example') }}">{{ icon('download') }} Download demo CSV</a>{% endif %}
+        </div>
+      </form>
+    </section>
+    <section class="panel">
+      <div class="panel-heading"><div><h2>CSV format and rules</h2><p>Include a header and one record per sale.</p></div></div>
+      <div class="panel-body import-rules">
+        <pre><code>sale_reference,sku,sale_date,quantity</code></pre>
+        <ul>
+          <li>Use a unique sale reference, an existing SKU, a date in <strong>YYYY-MM-DD</strong> format, and a positive whole quantity.</li>
+          <li>Every date must be strictly before the product's tracking start date, which appears on the product page.</li>
+          <li>Opening stock already accounts for these sales. Imports contribute to history and forecasts while stock balances and movements stay unchanged.</li>
+          <li>Include complete sales records from the earliest imported sale through the start of tracking. Days without records count as zero. Missing records can reduce forecast accuracy.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+{% endblock %}

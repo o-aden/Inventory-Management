@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% from '_components.html' import heading, icon, status_badge, forecast_note, estimate, product_name, blank, forecast_assumptions %}
+{% block title %}Restocking{% endblock %}
+{% block content %}
+  {{ heading('Restocking', 'See when to restock products and how much to order.') }}
+  <section class="panel">
+    <div class="panel-heading">
+      <div><h2>Reorder recommendations</h2><p>{{ reorder_count }} {{ 'product is' if reorder_count == 1 else 'products are' }} at or below a calculated reorder point</p></div>
+      <span class="metric-icon metric-green">{{ icon('repeat') }}</span>
+    </div>
+    {% if products %}
+      <div class="table-responsive">
+        <table class="table inventory-table restocking-table">
+          <thead><tr><th scope="col">Product</th><th scope="col">Status</th><th scope="col" class="text-end">On hand</th><th scope="col" class="text-end">Avg. sales / day</th><th scope="col" class="text-end">Lead time</th><th scope="col" class="text-end">Reorder point</th><th scope="col" class="text-end">Suggested order</th><th scope="col" class="text-end">Time to reorder</th></tr></thead>
+          <tbody>
+            {% for product in products %}
+              {% set forecast = forecasts[product.id] %}
+              <tr>
+                <th scope="row">{{ product_name(product) }}</th>
+                <td>{{ status_badge(forecast) }}<div class="status-extra">{{ forecast_note(forecast) }}</div></td>
+                <td class="text-end numeric">{{ product.stock|number }}</td>
+                <td class="text-end numeric">{{ estimate(forecast.average_daily_sales if forecast.units_sold else none, precision=2) }}</td>
+                <td class="text-end numeric">{{ product.lead_days|number }} d</td>
+                <td class="text-end numeric">{{ forecast.reorder_point|number if forecast.reorder_point is not none else 'Unavailable' }}</td>
+                <td class="text-end numeric">{% if forecast.reorder_eligible %}<strong class="order-quantity">{{ forecast.suggested_order|number }} {{ 'unit' if forecast.suggested_order == 1 else 'units' }}</strong>{% elif forecast.suggested_order is none %}<span class="muted">Unavailable</span>{% else %}0 units{% endif %}</td>
+                <td class="text-end numeric">{{ 'Now' if forecast.reorder_eligible else estimate(forecast.days_to_reorder, 'd') }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {% call blank('No products to review', 'Add a product and record sales to calculate a reorder point.', 'repeat') %}
+        <a class="btn btn-primary" href="{{ url_for('main.product_form') }}">{{ icon('plus') }} Add product</a>
+      {% endcall %}
+    {% endif %}
+  </section>
+  {{ forecast_assumptions() }}
+{% endblock %}

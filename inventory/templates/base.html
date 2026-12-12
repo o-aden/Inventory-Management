@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Dashboard{% endblock %} | Inventory Management and Tracking</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  {% block scripts %}{% endblock %}
+</head>
+<body>
+  <a class="visually-hidden-focusable skip-link" href="#main-content">Skip to content</a>
+  <div class="app-shell">
+    {% set section = request.endpoint or '' %}
+    {% set nav_items = (
+      ('Dashboard', 'main.dashboard', 'grid', section == 'main.dashboard'),
+      ('Products', 'main.products', 'box', section in ('main.products', 'main.product_detail', 'main.product_form', 'main.adjust_stock')),
+      ('Sales', 'main.sales', 'receipt', section in ('main.sales', 'main.import_history')),
+      ('Inventory Analysis', 'main.inventory_analysis', 'chart', section == 'main.inventory_analysis'),
+      ('Restocking', 'main.restocking', 'repeat', section == 'main.restocking')
+    ) %}
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('main.dashboard') }}">
+        <span class="brand-icon"><i class="icon icon-boxes" aria-hidden="true"></i></span>
+        <span>Inventory<span class="brand-caption">Management &amp; Tracking</span></span>
+      </a>
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        {% for label, endpoint, icon, active in nav_items %}
+          <a href="{{ url_for(endpoint) }}" class="sidebar-link{{ ' active' if active }}" {% if active %}aria-current="{{ 'page' if section == endpoint else 'true' }}"{% endif %}>
+            <i class="icon icon-{{ icon }}" aria-hidden="true"></i>{{ label }}
+          </a>
+        {% endfor %}
+      </nav>
+      <div class="sidebar-footer">
+        <i class="icon icon-shop" aria-hidden="true"></i>
+        <span>Local inventory</span>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-path">
+          <span>Workspace</span><span class="breadcrumb-divider" aria-hidden="true">/</span>
+          <span class="section-label">{% for label, endpoint, icon, active in nav_items if active %}{{ label }}{% else %}Inventory{% endfor %}</span>
+        </div>
+        <div class="topbar-meta">
+          {% if g.is_demo %}<span class="demo-tag"><span aria-hidden="true"></span>Demo data</span>{% endif %}
+          {% if today %}<span class="topbar-date"><i class="icon icon-calendar" aria-hidden="true"></i> {{ today|day }}</span>{% endif %}
+        </div>
+      </header>
+      <main class="content" id="main-content">
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+          <div class="alert alert-{{ category }}" role="status"><i class="icon icon-check" aria-hidden="true"></i> {{ message }}</div>
+        {% endfor %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% from '_components.html' import heading, icon, error_message %}
+{% from '_components.html' import csrf with context %}
+{% block title %}{{ 'Edit product' if product else 'Add product' }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{{ url_for('main.product_detail', product_id=product.id) if product else url_for('main.products') }}">{{ icon('back') }} {{ product.name if product else 'All products' }}</a>
+  {{ heading('Edit product' if product else 'Add product',
+     'Update product details and supplier lead time.' if product else 'Set the opening quantity to begin tracking stock for this product.') }}
+  <section class="panel form-panel">
+    <form method="post">
+      {{ csrf() }}
+      {{ error_message(error) }}
+      <div class="row g-3">
+        <div class="col-sm-8"><label class="form-label" for="name">Product name</label><input class="form-control" name="name" id="name" value="{{ fields.get('name', '') }}" maxlength="100" required></div>
+        <div class="col-sm-4">
+          <label class="form-label" for="sku">SKU</label>
+          {% if product %}
+            <input class="form-control" id="sku" value="{{ product.sku }}" readonly aria-describedby="sku-help">
+            <p class="form-text" id="sku-help">The SKU cannot be changed.</p>
+          {% else %}
+            <input class="form-control" name="sku" id="sku" value="{{ fields.get('sku', '') }}" maxlength="40" required>
+          {% endif %}
+        </div>
+        <div class="col-sm-6"><label class="form-label" for="price">Selling price ($)</label><input class="form-control" name="price" id="price" type="number" min="0.01" step="0.01" value="{{ fields.get('price', '') }}" required></div>
+        <div class="col-sm-6"><label class="form-label" for="lead">Supplier lead time (days)</label><input class="form-control" name="lead_days" id="lead" type="number" min="1" step="1" value="{{ fields.get('lead_days', '') }}" required></div>
+        {% if not product %}
+          <div class="col-sm-6"><label class="form-label" for="opening">Opening stock (units)</label><input class="form-control" name="stock" id="opening" type="number" min="0" step="1" value="{{ fields.get('stock', '0') }}" required></div>
+        {% endif %}
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">{{ 'Save changes' if product else 'Add product' }}</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('main.product_detail', product_id=product.id) if product else url_for('main.products') }}">Cancel</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

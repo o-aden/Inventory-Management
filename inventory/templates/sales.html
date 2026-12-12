@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% from '_components.html' import heading, icon, blank, sales_table, error_message %}
+{% from '_components.html' import csrf with context %}
+{% block title %}Sales{% endblock %}
+{% block content %}
+  {% call heading('Sales', 'Record sales and review past transactions.') %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('main.import_history') }}">{{ icon('upload') }} Import historical CSV</a>
+  {% endcall %}
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Record a sale</h2><p>Units sold are automatically deducted from stock.</p></div><span class="metric-icon metric-violet">{{ icon('receipt') }}</span></div>
+    {% if products|selectattr('stock')|list %}
+      <form class="panel-body" method="post" action="{{ url_for('main.sales') }}">
+        {{ csrf() }}
+        {{ error_message(error) }}
+        <div class="sale-fields">
+          <div>
+            <label class="form-label" for="sale-product">Product</label>
+            <select class="form-select" id="sale-product" name="product_id" required>
+              <option value="">Select a product</option>
+              {% for product in products %}
+                <option value="{{ product.id }}" {% if selected == product.id and product.stock %}selected{% endif %} {% if not product.stock %}disabled{% endif %}>{{ product.name }} ({{ product.sku }}) · {{ product.stock|number }} on hand</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div><label class="form-label" for="sale-quantity">Quantity sold</label><input class="form-control" id="sale-quantity" name="quantity" type="number" min="1" step="1" value="{{ request.form.get('quantity', '') }}" required></div>
+          <button class="btn btn-primary" type="submit">{{ icon('plus') }} Record sale</button>
+        </div>
+      </form>
+    {% else %}
+      <div class="panel-body">{{ error_message(error) }}
+        {% call blank('No stock available to sell', 'Add a product or replenish an existing product before recording a sale.') %}
+          <a class="btn btn-outline-secondary" href="{{ url_for('main.products') }}">Manage products</a>
+        {% endcall %}
+      </div>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Sales history</h2><p>Manual sales and historical CSV imports</p></div></div>
+    {{ sales_table(sales) }}
+    {% if page > 1 or more %}
+      <nav class="pager" aria-label="Sales history pages">
+        {% if page > 1 %}<a class="btn btn-outline-secondary" href="{{ url_for('main.sales', page=page - 1) }}">Previous</a>{% endif %}
+        <span>Page {{ page|number }}</span>
+        {% if more %}<a class="btn btn-outline-secondary" href="{{ url_for('main.sales', page=page + 1) }}">Next</a>{% endif %}
+      </nav>
+    {% endif %}
+  </section>
+{% endblock %}

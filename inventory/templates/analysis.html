@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% from '_components.html' import heading, icon, status_badge, forecast_note, estimate, blank, chart_view, forecast_assumptions %}
+{% block title %}Inventory Analysis{% endblock %}
+{% block scripts %}
+  <script defer src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='chart.js') }}"></script>
+{% endblock %}
+{% block content %}
+  {{ heading('Inventory analysis', 'Track stock levels over time and view inventory forecasts.') }}
+  {% if selected %}
+    <section class="panel">
+      <form class="panel-filter analysis-filter" method="get" aria-label="Choose analysis product and date range">
+        <div><label class="form-label" for="analysis-product">Product</label>
+          <select class="form-select" id="analysis-product" name="product_id">
+            {% for product in products %}<option value="{{ product.id }}" {% if product.id == selected.id %}selected{% endif %}>{{ product.name }} · {{ product.sku }}</option>{% endfor %}
+          </select>
+        </div>
+        <div><label class="form-label" for="analysis-days">Date range</label>
+          <select class="form-select" id="analysis-days" name="days">
+            {% for option in ranges %}<option value="{{ option }}" {% if option == days %}selected{% endif %}>Last {{ option }} days</option>{% endfor %}
+          </select>
+        </div>
+        <button class="btn btn-primary" type="submit">Apply</button>
+      </form>
+    </section>
+    <section class="panel analysis-chart">
+      <div class="panel-heading">
+        <div><h2>Daily stock balance</h2><p>{{ selected.name }} · Tracking since {{ selected.tracking_start|day }}</p></div>
+        <a class="text-link" href="{{ url_for('main.product_detail', product_id=selected.id) }}">Manage product {{ icon('arrow') }}</a>
+      </div>
+      {{ chart_view(chart, true) }}
+      {% if balances %}
+        <details class="balance-details">
+          <summary>View daily balances as a table</summary>
+          <div class="table-responsive">
+            <table class="table inventory-table">
+              <thead><tr><th scope="col">Date</th><th scope="col" class="text-end">Stock (units)</th></tr></thead>
+              <tbody>{% for day, balance in balances|reverse %}<tr><th scope="row">{{ day|day }}{% if day == today %} <span class="muted small">· Current</span>{% endif %}</th><td class="text-end numeric">{{ balance|number }}</td></tr>{% endfor %}</tbody>
+            </table>
+          </div>
+        </details>
+      {% endif %}
+    </section>
+    <section class="panel detail-summary" aria-label="Stock and forecast summary">
+      <div><span>Current stock</span><strong>{{ selected.stock|number }} units</strong>{{ status_badge(forecast) }}</div>
+      <div>
+        <span>Change in stock</span>
+        {% if balances|length > 1 %}
+          {% set delta = balances[-1][1] - balances[0][1] %}
+          <strong>{{ '+' if delta > 0 else '' }}{{ delta|number }} units</strong>
+          <small>{{ balances[0][1]|number }} to {{ balances[-1][1]|number }} units at close</small>
+        {% else %}<strong>Unavailable</strong><small>At least two daily balances are needed.</small>{% endif %}
+      </div>
+      <div><span>Estimated time left</span><strong>{{ estimate(forecast.days_remaining, 'days') }}</strong>{{ forecast_note(forecast) }}</div>
+      <div>
+        <span>Restocking estimate</span>
+        {% if forecast.reorder_eligible %}<strong>Order {{ forecast.suggested_order|number }} {{ 'unit' if forecast.suggested_order == 1 else 'units' }}</strong>
+        {% elif forecast.units_sold %}<strong>{{ estimate(forecast.days_to_reorder, 'days') }}</strong><small>Until the reorder point</small>
+        {% else %}<strong>Unavailable</strong>{% endif %}
+        {{ forecast_note(forecast) }}
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-heading"><div><h2>Stock movements</h2><p>Up to 20 recent movements in this period</p></div></div>
+      {% if movements %}
+        {% set movement_labels = {'INITIAL_STOCK': 'Opening stock', 'SALE': 'Sale', 'REPLENISHMENT': 'Replenishment', 'CORRECTION': 'Correction'} %}
+        <div class="table-responsive">
+          <table class="table inventory-table">
+            <thead><tr><th scope="col">Date</th><th scope="col">Movement</th><th scope="col" class="text-end">Quantity change</th></tr></thead>
+            <tbody>
+              {% for movement in movements %}
+                <tr><td>{{ movement.moved_on|day }}</td><th scope="row">{{ movement_labels[movement.kind] }}</th><td class="text-end numeric{% if movement.quantity_change > 0 %} positive{% endif %}">{{ '+' if movement.quantity_change > 0 else '' }}{{ movement.quantity_change|number }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}{{ blank('No movements in this period', 'Choose a longer date range to see earlier activity.', 'history') }}{% endif %}
+    </section>
+    {{ forecast_assumptions() }}
+  {% else %}
+    <section class="panel">{% call blank('No products to analyze', 'Add a product to start its stock history.', 'chart') %}
+      <a class="btn btn-primary" href="{{ url_for('main.product_form') }}">{{ icon('plus') }} Add product</a>
+    {% endcall %}</section>
+  {% endif %}
+{% endblock %}

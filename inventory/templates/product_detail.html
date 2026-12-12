@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% from '_components.html' import heading, icon, status_badge, forecast_note, estimate, error_message %}
+{% from '_components.html' import csrf with context %}
+{% block title %}{{ product.name }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{{ url_for('main.products') }}">{{ icon('back') }} All products</a>
+  {% call heading(product.name, product.sku ~ ' · Tracking since ' ~ (product.tracking_start|day)) %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('main.product_form', product_id=product.id) }}">{{ icon('pencil') }} Edit details</a>
+    <a class="btn btn-primary" href="{{ url_for('main.inventory_analysis', product_id=product.id) }}">{{ icon('chart') }} View stock history</a>
+  {% endcall %}
+  {{ error_message(error) }}
+  <section class="panel detail-summary" aria-label="Inventory summary">
+    <div><span>Current stock</span><strong>{{ product.stock|number }} units</strong>{{ status_badge(forecast) }}</div>
+    <div><span>Selling price</span><strong>${{ product.price_cents|money }}</strong></div>
+    <div><span>Supplier lead time</span><strong>{{ product.lead_days|number }} days</strong></div>
+    <div><span>Estimated time left</span><strong>{{ estimate(forecast.days_remaining, 'days') }}</strong>{{ forecast_note(forecast) }}</div>
+  </section>
+  <div class="two-panel-grid">
+    <section class="panel">
+      <div class="panel-heading"><div><h2>Add stock</h2><p>Enter the quantity received.</p></div><span class="metric-icon metric-blue">{{ icon('stack') }}</span></div>
+      <form method="post" action="{{ url_for('main.adjust_stock', product_id=product.id) }}" class="panel-body">
+        {{ csrf() }}
+        <input type="hidden" name="action" value="replenish">
+        <label class="form-label" for="receive">Quantity received</label>
+        <input class="form-control" type="number" name="quantity" id="receive" min="1" step="1" value="{{ request.form.get('quantity', '') if action == 'replenish' else '' }}" required>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('plus') }} Add to stock</button></div>
+      </form>
+    </section>
+    <section class="panel">
+      <div class="panel-heading"><div><h2>Correct stock count</h2><p>Enter the actual stock count.</p></div><span class="metric-icon metric-violet">{{ icon('sliders') }}</span></div>
+      <form method="post" action="{{ url_for('main.adjust_stock', product_id=product.id) }}" class="panel-body">
+        {{ csrf() }}
+        <input type="hidden" name="action" value="correct">
+        <label class="form-label" for="counted">Counted quantity</label>
+        <input class="form-control" type="number" name="quantity" id="counted" min="0" step="1" value="{{ request.form.get('quantity', '') if action == 'correct' else '' }}" required>
+        <div class="form-actions"><button class="btn btn-outline-secondary" type="submit">Save correction</button></div>
+      </form>
+    </section>
+  </div>
+  {% if product.stock %}<a class="text-link" href="{{ url_for('main.sales', product_id=product.id) }}">Record a sale for this product {{ icon('arrow') }}</a>{% endif %}
+{% endblock %}
